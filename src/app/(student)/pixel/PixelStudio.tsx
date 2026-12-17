@@ -18,7 +18,8 @@ import {
   type PixelBits,
   type PixelPuzzle,
 } from "@/config/pixel";
-import { savePixel } from "@/app/(student)/actions";
+import { savePixel, sendItemIdea } from "@/app/(student)/actions";
+import { IDEA_KINDS, ITEM_IDEAS, type IdeaKind } from "@/config/shop";
 import { PixelGrid } from "@/components/pixel/PixelGrid";
 import { DialogBox } from "@/components/ui/DialogBox";
 import { MissionLabel } from "@/components/ui/MissionLabel";
@@ -47,7 +48,9 @@ function RgbCode({ n, bits }: { n: number; bits: 3 | 8 }) {
 }
 
 export function PixelStudio() {
-  const [tab, setTab] = useState<"decode" | "encode">("decode");
+  // /pixel?idea=1 (상점의 "아이템 아이디어 보내기")이면 그리기 탭 + 아이디어 상자를 열어 둬요
+  const [ideaFirst] = useState(() => new URLSearchParams(window.location.search).has("idea"));
+  const [tab, setTab] = useState<"decode" | "encode">(ideaFirst ? "encode" : "decode");
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
       <div className="flex flex-col items-center gap-2 bg-navy-900 px-4 py-5 text-center">
@@ -77,7 +80,7 @@ export function PixelStudio() {
           🏛️ 학년 미술관
         </PixelLink>
       </div>
-      {tab === "decode" ? <Decode /> : <Encode />}
+      {tab === "decode" ? <Decode /> : <Encode ideaOpen={ideaFirst} />}
     </div>
   );
 }
@@ -328,7 +331,7 @@ function Decode() {
 }
 
 /** 부호화: 16×16 칸을 칠하면 이진 코드가 만들어지고, 우리 반 갤러리에 걸 수 있어요 */
-function Encode() {
+function Encode({ ideaOpen }: { ideaOpen: boolean }) {
   const router = useRouter();
   const [bits, setBits] = useState<PixelBits>(4);
   const [rows, setRows] = useState<string[]>(blankRows(PIXEL_SIZE, 4));
@@ -375,6 +378,7 @@ function Encode() {
             </PixelButton>
           </div>
           {msg && <DialogBox key={msg} text={msg} />}
+          <IdeaBox rows={rows} bits={bits} open={ideaOpen} />
         </div>
       </RetroWindow>
       <RetroWindow title="색표와 이진 코드">
@@ -404,6 +408,59 @@ function Encode() {
           </div>
         </div>
       </RetroWindow>
+    </div>
+  );
+}
+
+/** 아이템 아이디어: 지금 그림을 "갖고 싶은 아이템"으로 선생님께 보내요 */
+function IdeaBox({ rows, bits, open: startOpen }: { rows: string[]; bits: PixelBits; open: boolean }) {
+  const [open, setOpen] = useState(startOpen);
+  const [kind, setKind] = useState<IdeaKind>("hat");
+  const [name, setName] = useState("");
+  const [note, setNote] = useState("");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="win-bevel mt-1 px-3 py-1 font-pixel text-body active:win-bevel-pressed">
+        💡 이 그림을 갖고 싶은 아이템으로 선생님께 보내기
+      </button>
+    );
+  }
+  const send = async () => {
+    setBusy(true);
+    const res = await safeCall(() => sendItemIdea({ kind, name, note, bits, rows }));
+    setBusy(false);
+    if ("error" in res) return setMsg(res.error);
+    setName("");
+    setNote("");
+    setMsg("선생님께 아이디어를 보냈다! 채택되면 코인을 받아요.");
+  };
+  return (
+    <div className="mt-1 flex w-full max-w-sm flex-col gap-2 border-3 border-dashed border-navy-900 bg-paper p-3 font-pixel text-body text-navy-900">
+      <p className="font-bold">💡 갖고 싶은 아이템 보내기</p>
+      <p className="text-small text-text-muted">
+        지금 그림판의 그림이 그대로 가요. 선생님이 채택하면 {ITEM_IDEAS.adoptCoins}코인! (하루 {ITEM_IDEAS.perDay}개까지)
+      </p>
+      <select value={kind} onChange={(e) => setKind(e.target.value as IdeaKind)} className="win-bevel-pressed h-10 bg-paper px-2">
+        {(Object.keys(IDEA_KINDS) as IdeaKind[]).map((k) => (
+          <option key={k} value={k}>
+            {IDEA_KINDS[k]}
+          </option>
+        ))}
+      </select>
+      <input value={name} onChange={(e) => setName(e.target.value)} maxLength={20} placeholder="아이템 이름 (예: 무지개 우산)" className="win-bevel-pressed h-10 bg-paper px-2 outline-none" />
+      <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={80} placeholder="한 줄 설명 (선택)" className="win-bevel-pressed h-10 bg-paper px-2 outline-none" />
+      <div className="flex flex-wrap gap-2">
+        <PixelButton variant="reward" disabled={busy || !name.trim()} onClick={send}>
+          선생님께 보내기
+        </PixelButton>
+        <PixelLink href="/ideas" variant="ghost">
+          내가 보낸 아이디어
+        </PixelLink>
+      </div>
+      {msg && <p className="text-small">{msg}</p>}
     </div>
   );
 }

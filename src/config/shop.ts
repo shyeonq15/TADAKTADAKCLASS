@@ -132,3 +132,15 @@ export const ROOM_ITEMS: readonly RoomItem[] = [
 ];
 
 export const roomItem = (id: string | undefined) => ROOM_ITEMS.find((i) => i.id === id);
+
+/** 아이템 아이디어함: 학생이 그려서 보낸 아이템 아이디어 (교사 결정 2026-12-17) */
+export const ITEM_IDEAS = {
+  /** 한 학생이 하루에 보낼 수 있는 수 */
+  perDay: 3,
+  /** 선생님이 채택하면 받는 코인 (한 번만) */
+  adoptCoins: 50,
+} as const;
+export const IDEA_KINDS = { hat: "🎩 미니미 모자", face: "😎 미니미 얼굴", neck: "🧣 미니미 목", fur: "🐰 털 색", room: "🛋️ 반 미니룸 가구", etc: "✨ 기타" } as const;
+export type IdeaKind = keyof typeof IDEA_KINDS;
+export const IDEA_STATUS = { new: "선생님께 갔어요", later: "선생님이 고민 중", adopted: "채택! 🎉", declined: "이번엔 어려워요" } as const;
+export type IdeaStatus = keyof typeof IDEA_STATUS;

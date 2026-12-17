@@ -26,6 +26,7 @@ import { claimWeekly } from "@/lib/weekly/server";
 import { deletePixelArt, savePixelArt } from "@/lib/pixel/server";
 import { setMyMuseum, teacherTakeDown, toggleHeart } from "@/lib/pixel/museum";
 import { gradeScope } from "@/lib/grade/scope";
+import { sendIdea } from "@/lib/ideas/server";
 import { changeNickname, saveBio } from "@/lib/profile/server";
 import { finishConceptQuiz, loadSubjectRank } from "@/lib/explore/server";
 import { CASE_COINS, caseSetOf } from "@/config/cases";
@@ -238,6 +239,14 @@ export async function deleteMyPixel(id: string) {
   if (!w) return NOT_LOGGED_IN;
   await deletePixelArt(id, { studentId: w.userId });
   return { ok: true as const };
+}
+
+/* ───────── 아이템 아이디어함 ───────── */
+
+export async function sendItemIdea(input: { kind: string; name: string; note: string; bits: number; rows: string[] }) {
+  const v = await getViewer();
+  if (!v) return NOT_LOGGED_IN;
+  return sendIdea({ userId: v.userId, schoolId: v.schoolId, classId: v.enrollment?.classId ?? null }, input);
 }
 
 /* ───────── 학년 미술관 ───────── */

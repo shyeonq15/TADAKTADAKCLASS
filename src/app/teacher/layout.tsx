@@ -22,6 +22,12 @@ export default function TeacherLayout({ children }: LayoutProps<"/teacher">) {
         <Link href="/teacher/feedback" className="win-bevel flex h-9 shrink-0 items-center whitespace-nowrap px-4 font-pixel text-body text-navy-900 max-lg:px-3">
           건의함
         </Link>
+        <Link href="/teacher/ideas" className="win-bevel flex h-9 shrink-0 items-center whitespace-nowrap px-4 font-pixel text-body text-navy-900 max-lg:px-3">
+          아이템 아이디어
+        </Link>
+        <Link href="/museum" className="win-bevel flex h-9 shrink-0 items-center whitespace-nowrap px-4 font-pixel text-body text-navy-900 max-lg:px-3">
+          학년 미술관
+        </Link>
         <Link href="/" className="win-bevel flex h-9 shrink-0 items-center whitespace-nowrap px-4 font-pixel text-body text-navy-900 max-lg:px-3">
           학생 화면 보기
         </Link>
