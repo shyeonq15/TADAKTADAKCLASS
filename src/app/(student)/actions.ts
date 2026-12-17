@@ -28,6 +28,7 @@ import { setMyMuseum, teacherTakeDown, toggleHeart } from "@/lib/pixel/museum";
 import { gradeScope } from "@/lib/grade/scope";
 import { sendIdea } from "@/lib/ideas/server";
 import { sendCheer } from "@/lib/room/visit";
+import { recordSubmit } from "@/lib/pyproblems/server";
 import { changeNickname, saveBio } from "@/lib/profile/server";
 import { finishConceptQuiz, loadSubjectRank } from "@/lib/explore/server";
 import { CASE_COINS, caseSetOf } from "@/config/cases";
@@ -240,6 +241,13 @@ export async function deleteMyPixel(id: string) {
   if (!w) return NOT_LOGGED_IN;
   await deletePixelArt(id, { studentId: w.userId });
   return { ok: true as const };
+}
+
+/* ───────── 파이썬 문제방 ───────── */
+
+export async function pySubmit(input: { problemId: string; code: string; passed: boolean }) {
+  const w = await who();
+  return w ? recordSubmit(w, input) : NOT_LOGGED_IN;
 }
 
 /* ───────── 다른 반 놀러가기 ───────── */

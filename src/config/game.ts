@@ -377,3 +377,15 @@ export const GAME_COINS = {
   /** 게임 최고 점수 갱신 */
   best: 10,
 } as const;
+
+/** 파이썬 문제방 (교사 결정 2026-12-17) */
+export const PY_JUDGE = {
+  /** 문제를 처음 맞혔을 때 코인 (한 문제에 한 번) */
+  firstSolveCoins: 5,
+  /** 채점 데이터 하나를 돌리는 최대 시간 (넘으면 시간 초과) */
+  timeoutMs: 3000,
+  /** 파이썬을 처음 받아 오는 최대 시간 (학교망이 느릴 때) */
+  loadTimeoutMs: 60000,
+  /** 저장하는 코드 길이 */
+  maxCode: 5000,
+} as const;
