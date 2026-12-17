@@ -1,9 +1,9 @@
 "use client";
 
-import { PIXEL_PALETTES, type PixelBits } from "@/config/pixel";
+import { cellsOf, PIXEL_PALETTES, type PixelBits } from "@/config/pixel";
 
 /**
- * 색 번호 줄 → 픽셀 그림 (줄마다 글자 하나 = 칸 하나, 16진수 0~f).
+ * 색 번호 줄 → 픽셀 그림 (16진수: 4비트까지는 글자 하나 = 칸 하나, 8비트는 두 글자 = 칸 하나).
  * onPaint 가 있으면 칸을 눌러(끌어서) 색칠할 수 있어요. wrong 칸은 빨간 테두리로 표시해요.
  */
 export function PixelGrid({
@@ -24,10 +24,11 @@ export function PixelGrid({
   const size = rows.length || 16;
   const palette = PIXEL_PALETTES[bits];
   const px = size * cell;
+  const grid = rows.map((r) => cellsOf(r, bits));
   const cells = [];
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const n = parseInt(rows[y]?.[x] ?? "", 16);
+      const n = grid[y]?.[x] ?? NaN;
       const fill = Number.isInteger(n) && palette[n] ? palette[n] : "transparent";
       cells.push(
         <rect

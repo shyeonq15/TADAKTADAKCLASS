@@ -2,7 +2,22 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { codeOf, PIXEL_PALETTES, PIXEL_PUZZLES, PIXEL_SIZE, PUZZLE_SIZE, validPixelRows, type PixelBits, type PixelPuzzle } from "@/config/pixel";
+import {
+  blankRows,
+  cellsOf,
+  codeOf,
+  convertRows,
+  nearestColor,
+  paintCell,
+  PIXEL_BITS,
+  PIXEL_PALETTES,
+  PIXEL_PUZZLES,
+  PIXEL_SIZE,
+  PUZZLE_SIZE,
+  validPixelRows,
+  type PixelBits,
+  type PixelPuzzle,
+} from "@/config/pixel";
 import { savePixel } from "@/app/(student)/actions";
 import { PixelGrid } from "@/components/pixel/PixelGrid";
 import { DialogBox } from "@/components/ui/DialogBox";
@@ -15,9 +30,21 @@ import { safeCall } from "@/lib/practice/call";
 //  · 코드 → 그림 (해독): 이진 코드를 보고 칸을 색칠해요
 //  · 그림 → 코드 (부호화): 칸을 색칠하면 이진 코드가 저절로 만들어져요
 
-const blank = (size: number) => Array.from({ length: size }, () => "0".repeat(size));
-const paint = (rows: string[], x: number, y: number, n: number) =>
-  rows.map((r, k) => (k === y ? r.slice(0, x) + n.toString(16) + r.slice(x + 1) : r));
+/** RRRGGGBB 코드를 빨강·초록·파랑 부분으로 나눠 보여 줘요 (3비트는 R·G·B 한 자리씩) */
+function RgbCode({ n, bits }: { n: number; bits: 3 | 8 }) {
+  const code = codeOf(n, bits);
+  const parts = bits === 8 ? [code.slice(0, 3), code.slice(3, 6), code.slice(6)] : [...code];
+  const tone = ["text-red-500", "text-green-600", "text-blue-600"];
+  return (
+    <span className="font-typing">
+      {parts.map((p, i) => (
+        <span key={i} className={`${tone[i]} font-bold`}>
+          {p}
+        </span>
+      ))}
+    </span>
+  );
+}
 
 export function PixelStudio() {
   const [tab, setTab] = useState<"decode" | "encode">("decode");
@@ -98,8 +125,29 @@ function BitmapIntro() {
             <p className="mt-1 text-small text-text-muted">비트가 1개 늘 때마다 색이 2배!</p>
           </div>
         </div>
+        <div className="grid gap-3 md:grid-cols-2">
+          <div className="border-3 border-navy-900 bg-paper p-2">
+            <p className="mb-1 font-bold">3비트 = 8가지 색 (빛의 삼원색)</p>
+            <p className="mb-2 text-small">
+              세 자리가 차례대로 <span className="font-bold text-red-500">빨강</span>·<span className="font-bold text-green-600">초록</span>·
+              <span className="font-bold text-blue-600">파랑</span> 빛을 켜요(1)·꺼요(0). 다 켜면 흰색!
+            </p>
+            <ExampleRow bits={3} colors={[4, 2, 1, 6, 7]} />
+            <p className="mt-1 text-small text-text-muted">100 빨강 + 010 초록 = 110 노랑</p>
+          </div>
+          <div className="border-3 border-navy-900 bg-paper p-2">
+            <p className="mb-1 font-bold">8비트 = 256가지 색 (옛날 게임기 색)</p>
+            <p className="mb-2 text-small">
+              <span className="font-bold text-red-500">빨강 3자리</span> · <span className="font-bold text-green-600">초록 3자리</span> ·{" "}
+              <span className="font-bold text-blue-600">파랑 2자리</span>. 숫자가 클수록 그 빛이 밝아요.
+            </p>
+            <ExampleRow bits={8} colors={[0b11100000, 0b11110100, 0b00011100, 0b01001011]} />
+            <p className="mt-1 text-small text-text-muted">8비트 = 1바이트! 한 칸에 딱 1바이트예요.</p>
+          </div>
+        </div>
         <p className="border-l-4 border-navy-900 bg-paper px-3 py-2 text-small">
-          💡 색이 많을수록 그림은 예뻐지지만 저장할 비트가 늘어나요. 8×8 그림이면 1비트는 64비트, 4비트는 256비트가 필요해요.
+          💡 색이 많을수록 그림은 예뻐지지만 저장할 비트가 늘어나요. 8×8 그림이면 1비트는 64비트, 4비트는 256비트, 8비트는 512비트가 필요해요. 요즘
+          사진은 한 칸에 24비트(1600만 가지 색)를 써요!
         </p>
       </div>
     </RetroWindow>
@@ -123,6 +171,34 @@ function HowTo({ steps }: { steps: string[] }) {
 
 /** 색표: 색 번호 + 이진 코드. 누르면 그 색으로 칠해요 */
 function Palette({ bits, color, onPick }: { bits: PixelBits; color: number; onPick: (n: number) => void }) {
+  if (bits === 8) {
+    // 256색은 작은 칸 16×16으로: 한 줄 = 빨강·초록 앞자리, 칸 = 나머지
+    const pal = PIXEL_PALETTES[8];
+    return (
+      <div className="flex flex-col gap-2 font-pixel text-small">
+        <div className="grid w-fit grid-cols-16 border-2 border-navy-900" style={{ gridTemplateColumns: "repeat(16, 18px)" }}>
+          {pal.map((c, n) => (
+            <button
+              key={n}
+              type="button"
+              title={`${codeOf(n, 8)} (${n})`}
+              aria-label={`색 ${n}`}
+              onClick={() => onPick(n)}
+              className={`size-[18px] ${color === n ? "relative z-10 outline-3 outline-offset-0 outline-yellow-400" : ""}`}
+              style={{ background: c }}
+            />
+          ))}
+        </div>
+        <p className="flex items-center gap-2">
+          <span className="inline-block size-7 border-2 border-navy-900" style={{ background: pal[color] }} />
+          고른 색 <RgbCode n={color} bits={8} /> <span className="text-text-muted">({color})</span>
+        </p>
+        <p className="text-text-muted">
+          빨강 {(color >> 5) & 7}/7 · 초록 {(color >> 2) & 7}/7 · 파랑 {color & 3}/3
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="grid grid-cols-2 gap-1 font-pixel text-small sm:grid-cols-4">
       {PIXEL_PALETTES[bits].map((c, n) => (
@@ -133,7 +209,7 @@ function Palette({ bits, color, onPick }: { bits: PixelBits; color: number; onPi
           className={`flex items-center gap-1 border-2 px-1 py-0.5 ${color === n ? "border-navy-900 bg-yellow-400 font-bold" : "border-transparent"}`}
         >
           <span className="inline-block size-5 shrink-0 border-2 border-navy-900" style={{ background: c }} />
-          <span className="font-typing">{codeOf(n, bits)}</span>
+          {bits === 3 ? <RgbCode n={n} bits={3} /> : <span className="font-typing">{codeOf(n, bits)}</span>}
           <span className="text-text-muted">({n})</span>
         </button>
       ))}
@@ -148,7 +224,9 @@ function CodeTable({ rows, bits }: { rows: string[]; bits: PixelBits }) {
       {rows.map((r, y) => (
         <li key={y} className="whitespace-nowrap">
           <span className="mr-2 inline-block w-5 text-right text-text-muted">{y + 1}</span>
-          {[...r].map((ch) => codeOf(parseInt(ch, 16), bits)).join(" ")}
+          {cellsOf(r, bits)
+            .map((n) => codeOf(n, bits))
+            .join(" ")}
         </li>
       ))}
     </ol>
@@ -158,7 +236,7 @@ function CodeTable({ rows, bits }: { rows: string[]; bits: PixelBits }) {
 /** 해독: 이진 코드를 보고 8×8 칸을 색칠, "확인"으로 맞았는지 */
 function Decode() {
   const [puzzle, setPuzzle] = useState<PixelPuzzle | null>(null);
-  const [rows, setRows] = useState<string[]>(blank(PUZZLE_SIZE));
+  const [rows, setRows] = useState<string[]>(blankRows(PUZZLE_SIZE, 1));
   const [color, setColor] = useState(1);
   const [wrong, setWrong] = useState<Set<string> | null>(null);
 
@@ -172,7 +250,7 @@ function Decode() {
                 type="button"
                 onClick={() => {
                   setPuzzle(p);
-                  setRows(blank(PUZZLE_SIZE));
+                  setRows(blankRows(PUZZLE_SIZE, p.bits));
                   setColor(1);
                   setWrong(null);
                 }}
@@ -223,7 +301,7 @@ function Decode() {
             cell={36}
             wrong={wrong ?? undefined}
             onPaint={(x, y) => {
-              setRows((r) => paint(r, x, y, color));
+              setRows((r) => paintCell(r, x, y, color, puzzle.bits));
               setWrong(null);
             }}
           />
@@ -233,7 +311,7 @@ function Decode() {
             <PixelButton variant="success" onClick={check}>
               확인
             </PixelButton>
-            <PixelButton variant="ghost" onClick={() => setRows(blank(PUZZLE_SIZE))}>
+            <PixelButton variant="ghost" onClick={() => setRows(blankRows(PUZZLE_SIZE, puzzle.bits))}>
               지우기
             </PixelButton>
             <PixelButton variant="ghost" onClick={() => setPuzzle(null)}>
@@ -250,18 +328,18 @@ function Decode() {
 function Encode() {
   const router = useRouter();
   const [bits, setBits] = useState<PixelBits>(4);
-  const [rows, setRows] = useState<string[]>(blank(PIXEL_SIZE));
+  const [rows, setRows] = useState<string[]>(blankRows(PIXEL_SIZE, 4));
   const [color, setColor] = useState(8);
   const [title, setTitle] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
 
   const changeBits = (b: PixelBits) => {
-    const max = 2 ** b - 1;
+    if (b === bits) return;
+    // 그림과 고른 색을 새 색표에서 가장 비슷한 색으로 옮겨요
+    setRows(convertRows(rows, bits, b));
+    setColor(nearestColor(PIXEL_PALETTES[bits][color] ?? "#000000", b));
     setBits(b);
-    setColor(Math.min(color, max));
-    // 쓸 수 없는 색 번호는 가장 큰 번호로
-    setRows(rows.map((r) => [...r].map((ch) => Math.min(parseInt(ch, 16), max).toString(16)).join("")));
   };
 
   const save = async () => {
@@ -277,7 +355,7 @@ function Encode() {
     <div className="grid gap-4 lg:grid-cols-[auto_1fr]">
       <RetroWindow title="그림판 (눌러서·끌어서 칠하기)">
         <div className="flex flex-col items-center gap-2">
-          <PixelGrid rows={rows} bits={bits} cell={22} onPaint={(x, y) => setRows((r) => paint(r, x, y, color))} />
+          <PixelGrid rows={rows} bits={bits} cell={22} onPaint={(x, y) => setRows((r) => paintCell(r, x, y, color, bits))} />
           <div className="flex flex-wrap items-center gap-2 font-pixel text-body">
             <input
               value={title}
@@ -289,7 +367,7 @@ function Encode() {
             <PixelButton variant="success" disabled={busy || !validPixelRows(rows, bits)} onClick={save}>
               🖼️ 갤러리에 걸기
             </PixelButton>
-            <PixelButton variant="ghost" onClick={() => setRows(blank(PIXEL_SIZE))}>
+            <PixelButton variant="ghost" onClick={() => setRows(blankRows(PIXEL_SIZE, bits))}>
               지우기
             </PixelButton>
           </div>
@@ -300,7 +378,7 @@ function Encode() {
         <div className="flex flex-col gap-3 font-pixel text-body">
           <HowTo
             steps={[
-              "몇 비트로 그릴지 골라요. 1비트는 2색, 2비트는 4색, 4비트는 16색이에요.",
+              "몇 비트로 그릴지 골라요. 1비트 2색 · 2비트 4색 · 3비트 8색 · 4비트 16색 · 8비트 256색! 그리다가 바꾸면 비슷한 색으로 바뀌어요.",
               "색표에서 칠할 색을 눌러 골라요. 색마다 이진 코드가 붙어 있어요.",
               "왼쪽 그림판 칸을 누르거나 끌어서 칠해요.",
               "칠할 때마다 아래 '이진 코드'가 바뀌어요. 컴퓨터는 그림을 이 코드로 저장해요!",
@@ -308,7 +386,7 @@ function Encode() {
             ]}
           />
           <div className="flex flex-wrap gap-2">
-            {([1, 2, 4] as const).map((b) => (
+            {PIXEL_BITS.map((b) => (
               <button key={b} type="button" onClick={() => changeBits(b)} className={`h-9 px-3 ${bits === b ? "win-bevel-pressed bg-paper font-bold" : "win-bevel"}`}>
                 {b}비트 ({2 ** b}색)
               </button>
