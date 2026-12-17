@@ -19,7 +19,7 @@ import {
   TRACKS,
 } from "@/config/game";
 import { TierBadge } from "@/components/ui/TierBadge";
-import { MINIMI_ITEMS, ROOM } from "@/config/shop";
+import { ITEM_IDEAS, MINIMI_ITEMS, ROOM } from "@/config/shop";
 import { lockLabel } from "@/lib/shop/lock";
 
 function Box({ children }: { children: React.ReactNode }) {
@@ -257,7 +257,7 @@ export function RoomHelp() {
 export function RaceHelp() {
   return (
     <>
-      <p>우리 반 친구와 같은 글로 레이스해요. 한 번 붙으면 {RACE.maxRounds}판 중 {RACE.winsNeeded}판을 먼저 이긴 사람이 우승!</p>
+      <p>우리 학년 친구라면 다른 반 친구와도 같은 글로 레이스해요. 한 번 붙으면 {RACE.maxRounds}판 중 {RACE.winsNeeded}판을 먼저 이긴 사람이 우승!</p>
       <Box>
         <ul className="list-disc pl-5">
           <li>
@@ -306,4 +306,44 @@ export const HELP_SECTIONS = [
   { id: "shop", title: "상점", Body: ShopHelp },
   { id: "room", title: "반 미니룸", Body: RoomHelp },
   { id: "battle", title: "반 대결", Body: BattleHelp },
+  { id: "visit", title: "놀러가기·미술관", Body: VisitHelp },
+  { id: "python", title: "파이썬 문제방", Body: PythonHelp },
 ] as const;
+
+export function VisitHelp() {
+  return (
+    <>
+      <p>우리 학년 다른 반에 놀러 가서 미니룸과 그림을 구경할 수 있어요. 친구들은 닉네임과 미니미만 보여요.</p>
+      <Box>
+        <ul className="list-disc pl-5">
+          <li>
+            <strong>다른 반 놀러가기</strong>: 우리 반 화면 → [다른 반 놀러가기]. 정해진 응원(👏💖🌟🐰)만 남길 수 있고, 한 반에 하루 한 번이에요.
+          </li>
+          <li>
+            <strong>학년 미술관</strong>: 우리 반 갤러리에 건 내 그림에서 [미술관에 걸기]를 누르면 학년 모두가 봐요. 친구 그림에 하트를 보내요.
+          </li>
+          <li>
+            <strong>아이템 아이디어</strong>: 갖고 싶은 아이템을 그림판에서 그려 선생님께 보내요. 채택되면 {ITEM_IDEAS.adoptCoins}코인! (하루{" "}
+            {ITEM_IDEAS.perDay}개까지)
+          </li>
+        </ul>
+      </Box>
+    </>
+  );
+}
+
+export function PythonHelp() {
+  return (
+    <>
+      <p>파이썬 첫걸음에서 배운 것으로 직접 코드를 짜서 문제를 풀어요. 코드업·백준처럼 채점해 줘요.</p>
+      <Box>
+        <ul className="list-disc pl-5">
+          <li>[실행해 보기]로 내가 넣은 입력으로 먼저 돌려 봐요.</li>
+          <li>[제출]하면 예시와 숨은 채점 데이터로 확인해요. 모두 맞으면 &ldquo;맞았습니다!!&rdquo;</li>
+          <li>출력은 글자·띄어쓰기까지 똑같아야 해요. 줄 끝 공백은 괜찮아요.</li>
+          <li>문제를 처음 맞히면 코인을 받고, 학습 활동 점수도 올라요.</li>
+        </ul>
+      </Box>
+    </>
+  );
+}
