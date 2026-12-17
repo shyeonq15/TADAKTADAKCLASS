@@ -24,7 +24,6 @@ import { BINARY_FIRST_CLEAR_COINS, BINARY_STAGES } from "@/config/binary";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { claimWeekly } from "@/lib/weekly/server";
 import { deletePixelArt, savePixelArt } from "@/lib/pixel/server";
-import { checkInvite, setBlockInvites } from "@/lib/games/invites";
 import { changeNickname, saveBio } from "@/lib/profile/server";
 import { finishConceptQuiz, loadSubjectRank } from "@/lib/explore/server";
 import { CASE_COINS, caseSetOf } from "@/config/cases";
@@ -159,18 +158,6 @@ export async function roomPropose(itemId: string) {
 export async function roomVote(proposalId: string) {
   const w = await who();
   return w ? voteRoomItem(w, proposalId) : NOT_LOGGED_IN;
-}
-
-/* ───────── 대결 신청 지키기 ───────── */
-
-export async function raceInvite(toId: string) {
-  const w = await who();
-  return w ? checkInvite(w.userId, toId) : NOT_LOGGED_IN;
-}
-
-export async function raceBlockInvites(on: boolean) {
-  const w = await who();
-  return w ? setBlockInvites(w.userId, on) : NOT_LOGGED_IN;
 }
 
 /* ───────── 건의함 ───────── */
