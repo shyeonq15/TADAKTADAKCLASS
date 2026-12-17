@@ -73,6 +73,9 @@ export function PixelStudio() {
         <PixelLink href="/room" variant="ghost">
           우리 반 갤러리
         </PixelLink>
+        <PixelLink href="/museum" variant="ghost">
+          🏛️ 학년 미술관
+        </PixelLink>
       </div>
       {tab === "decode" ? <Decode /> : <Encode />}
     </div>
@@ -347,7 +350,7 @@ function Encode() {
     const res = await safeCall(() => savePixel({ title, bits, rows }));
     setBusy(false);
     if ("error" in res) return setMsg(res.error);
-    setMsg("우리 반 갤러리에 그림을 걸었다!");
+    setMsg("우리 반 갤러리에 그림을 걸었다! 우리 반 화면에서 [미술관에 걸기]를 누르면 학년 미술관에도 전시돼요.");
     router.refresh();
   };
 

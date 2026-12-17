@@ -24,6 +24,8 @@ import { BINARY_FIRST_CLEAR_COINS, BINARY_STAGES } from "@/config/binary";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { claimWeekly } from "@/lib/weekly/server";
 import { deletePixelArt, savePixelArt } from "@/lib/pixel/server";
+import { setMyMuseum, teacherTakeDown, toggleHeart } from "@/lib/pixel/museum";
+import { gradeScope } from "@/lib/grade/scope";
 import { changeNickname, saveBio } from "@/lib/profile/server";
 import { finishConceptQuiz, loadSubjectRank } from "@/lib/explore/server";
 import { CASE_COINS, caseSetOf } from "@/config/cases";
@@ -236,6 +238,28 @@ export async function deleteMyPixel(id: string) {
   if (!w) return NOT_LOGGED_IN;
   await deletePixelArt(id, { studentId: w.userId });
   return { ok: true as const };
+}
+
+/* ───────── 학년 미술관 ───────── */
+
+export async function museumHang(artId: string, on: boolean) {
+  const w = await who();
+  return w ? setMyMuseum(w.userId, artId, on) : NOT_LOGGED_IN;
+}
+
+export async function museumHeart(artId: string) {
+  const v = await getViewer();
+  if (!v) return NOT_LOGGED_IN;
+  const scope = await gradeScope(v);
+  return scope ? toggleHeart(scope, v.userId, artId) : { error: "반에 들어가 있어야 해요." };
+}
+
+/** 선생님: 미술관에서 내리기 */
+export async function museumTakeDown(artId: string, grade: number) {
+  const v = await getViewer();
+  if (!v || v.role !== "teacher") return { error: "선생님만 내릴 수 있어요." };
+  const scope = await gradeScope(v, grade);
+  return scope ? teacherTakeDown(scope, artId) : { error: "학년을 찾을 수 없어요." };
 }
 
 /* ───────── 주간 챌린지 ───────── */

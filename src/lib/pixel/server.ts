@@ -5,7 +5,7 @@ import "server-only";
 import { PIXEL_LIMITS, toPixelBits, validPixelRows, type PixelBits } from "@/config/pixel";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type PixelArt = { id: string; title: string; bits: PixelBits; rows: string[]; nickname: string; mine: boolean; at: string };
+export type PixelArt = { id: string; title: string; bits: PixelBits; rows: string[]; nickname: string; mine: boolean; at: string; inMuseum: boolean };
 
 const missing = (e: { code?: string } | null) => !!e && ["42P01", "PGRST205"].includes(e.code ?? "");
 const BANNED = ["시발", "씨발", "병신", "개새", "존나", "좆", "fuck", "shit", "바보", "멍청"];
@@ -31,14 +31,13 @@ export async function savePixelArt(
 
 export async function loadClassGallery(classId: string, myId: string): Promise<PixelArt[]> {
   const admin = createAdminClient();
-  const { data, error } = await admin
-    .from("pixel_arts")
-    .select("id, title, bits, rows, student_id, created_at, profiles!inner(nickname)")
-    .eq("class_id", classId)
-    .order("created_at", { ascending: false })
-    .limit(PIXEL_LIMITS.gallery);
+  const read = (cols: string) =>
+    admin.from("pixel_arts").select(cols).eq("class_id", classId).order("created_at", { ascending: false }).limit(PIXEL_LIMITS.gallery);
+  let { data, error } = await read("id, title, bits, rows, student_id, created_at, in_museum, profiles!inner(nickname)");
+  // 미술관 SQL(20261217000002) 전이면 in_museum 없이 다시 읽어요
+  if (error) ({ data, error } = await read("id, title, bits, rows, student_id, created_at, profiles!inner(nickname)"));
   if (error) return [];
-  type Row = { id: string; title: string; bits: number; rows: string[]; student_id: string; created_at: string; profiles: { nickname: string | null } };
+  type Row = { id: string; title: string; bits: number; rows: string[]; student_id: string; created_at: string; in_museum?: boolean; profiles: { nickname: string | null } };
   return ((data ?? []) as unknown as Row[]).map((r) => ({
     id: r.id,
     title: r.title,
@@ -47,6 +46,7 @@ export async function loadClassGallery(classId: string, myId: string): Promise<P
     nickname: r.profiles.nickname ?? "친구",
     mine: r.student_id === myId,
     at: r.created_at,
+    inMuseum: !!r.in_museum,
   }));
 }
 
