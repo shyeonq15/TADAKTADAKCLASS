@@ -27,6 +27,7 @@ import { deletePixelArt, savePixelArt } from "@/lib/pixel/server";
 import { setMyMuseum, teacherTakeDown, toggleHeart } from "@/lib/pixel/museum";
 import { gradeScope } from "@/lib/grade/scope";
 import { sendIdea } from "@/lib/ideas/server";
+import { sendCheer } from "@/lib/room/visit";
 import { changeNickname, saveBio } from "@/lib/profile/server";
 import { finishConceptQuiz, loadSubjectRank } from "@/lib/explore/server";
 import { CASE_COINS, caseSetOf } from "@/config/cases";
@@ -239,6 +240,15 @@ export async function deleteMyPixel(id: string) {
   if (!w) return NOT_LOGGED_IN;
   await deletePixelArt(id, { studentId: w.userId });
   return { ok: true as const };
+}
+
+/* ───────── 다른 반 놀러가기 ───────── */
+
+export async function cheerClass(classId: string, emoji: string) {
+  const v = await getViewer();
+  if (!v) return NOT_LOGGED_IN;
+  const scope = await gradeScope(v);
+  return scope ? sendCheer(scope, v.userId, classId, emoji) : { error: "반에 들어가 있어야 해요." };
 }
 
 /* ───────── 아이템 아이디어함 ───────── */

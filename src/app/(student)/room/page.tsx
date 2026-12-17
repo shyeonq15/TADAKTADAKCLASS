@@ -11,15 +11,18 @@ import { PixelGallery } from "./PixelGallery";
 import { PixelLink } from "@/components/ui/PixelButton";
 import Link from "next/link";
 import { RoomScreen } from "./RoomScreen";
+import { gradeScope } from "@/lib/grade/scope";
+import { CHEERS, loadReceivedCheers, type CheerKind } from "@/lib/room/visit";
 
 async function Content() {
   await connection();
   const v = await requireStudent();
   const classId = v.enrollment?.classId ?? null;
-  const [room, news, arts] = await Promise.all([
+  const [room, news, arts, cheers] = await Promise.all([
     loadRoom({ userId: v.userId, classId }),
     classId ? loadClassNews(classId) : [],
     classId ? loadClassGallery(classId, v.userId) : [],
+    gradeScope(v).then((s) => (s ? loadReceivedCheers(s) : null)),
   ]);
   if (!room) {
     return (
@@ -30,7 +33,22 @@ async function Content() {
   }
   return (
     <>
-      <div className="mb-4 flex justify-end">
+      <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
+        {cheers && cheers.total > 0 && (
+          <span className="mr-auto border-2 border-navy-900 bg-paper px-2 py-1 font-pixel text-small text-navy-900">
+            최근 7일 {cheers.fromClasses.join("·")}반 친구들이 놀러 와서 응원했어요!{" "}
+            {(Object.keys(CHEERS) as CheerKind[])
+              .filter((k) => cheers.counts[k] > 0)
+              .map((k) => `${CHEERS[k].split(" ")[0]}${cheers.counts[k]}`)
+              .join(" ")}
+          </span>
+        )}
+        <PixelLink href="/room/visit" variant="success" size="sm">
+          🚪 다른 반 놀러가기
+        </PixelLink>
+        <PixelLink href="/museum" variant="ghost" size="sm">
+          🏛️ 학년 미술관
+        </PixelLink>
         <PixelLink href="/raid" variant="reward" size="sm">
           ⚔️ 이번 주 협동 레이드 보기
         </PixelLink>
