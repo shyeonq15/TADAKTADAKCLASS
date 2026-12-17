@@ -25,6 +25,8 @@ async function Content() {
     userId: v.userId,
     nickname: v.nickname ?? "친구",
     classId: v.enrollment.classId,
+    lobbyKey: `${v.enrollment.schoolYearId}-${v.enrollment.grade}`,
+    classNo: v.enrollment.classNo,
     tier: profileTier(allTiers(data.progress.unlocked)),
   };
   return (

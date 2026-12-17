@@ -46,3 +46,20 @@ export async function gradeScope(v: Viewer, askedGrade?: number): Promise<GradeS
 
 /** 이 반이 내 학년 반인지 */
 export const inScope = (scope: GradeScope, classId: string | null | undefined) => !!classId && scope.classes.some((c) => c.id === classId);
+
+/** 이 반과 같은 학년(같은 학년도) 반 id 모두 (반을 넘는 친구 대결) */
+export async function gradeClassIds(classId: string | null): Promise<string[]> {
+  if (!classId) return [];
+  const admin = createAdminClient();
+  const { data: me } = await admin.from("classes").select("grade, school_year_id").eq("id", classId).maybeSingle();
+  if (!me) return [classId];
+  const { data } = await admin.from("classes").select("id").eq("school_year_id", me.school_year_id).eq("grade", me.grade);
+  return (data ?? []).map((c) => c.id);
+}
+
+/** 두 반이 같은 학년인지 */
+export async function sameGrade(a: string | null, b: string | null) {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  return (await gradeClassIds(a)).includes(b);
+}

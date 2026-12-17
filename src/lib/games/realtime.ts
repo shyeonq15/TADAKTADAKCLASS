@@ -10,24 +10,25 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import type { Tier } from "@/config/game";
 import { createClient } from "@/lib/supabase/client";
 
-export type Me = { userId: string; nickname: string; classId: string; tier: Tier };
-export type Online = { userId: string; nickname: string; tier: Tier; busy: boolean };
+/** lobbyKey: 같은 학년이 함께 쓰는 대기실 이름 (학년도 id + 학년). classNo: 몇 반인지 (친구 목록에 보여요) */
+export type Me = { userId: string; nickname: string; classId: string; tier: Tier; lobbyKey: string; classNo: number };
+export type Online = { userId: string; nickname: string; tier: Tier; busy: boolean; classNo: number };
 export type Invite = { matchId: string; from: string; fromId: string; track: string };
 
-type PresenceMeta = { userId: string; nickname: string; tier: Tier; busy?: boolean };
+type PresenceMeta = { userId: string; nickname: string; tier: Tier; busy?: boolean; classNo?: number };
 
 function onlineList(ch: RealtimeChannel, myId: string): Online[] {
   const state = ch.presenceState<PresenceMeta>();
   const seen = new Map<string, Online>();
   for (const metas of Object.values(state)) {
     for (const m of metas) {
-      if (m.userId !== myId) seen.set(m.userId, { userId: m.userId, nickname: m.nickname, tier: m.tier, busy: !!m.busy });
+      if (m.userId !== myId) seen.set(m.userId, { userId: m.userId, nickname: m.nickname, tier: m.tier, busy: !!m.busy, classNo: m.classNo ?? 0 });
     }
   }
-  return [...seen.values()].sort((a, b) => a.nickname.localeCompare(b.nickname));
+  return [...seen.values()].sort((a, b) => a.classNo - b.classNo || a.nickname.localeCompare(b.nickname));
 }
 
-/** 우리 반 로비: 접속한 친구 목록 + 대결 신청 */
+/** 학년 로비: 접속한 같은 학년 친구 목록(다른 반 포함) + 대결 신청 */
 export function useLobby(me: Me, busy: boolean) {
   const [online, setOnline] = useState<Online[]>([]);
   const [invite, setInvite] = useState<Invite | null>(null);
@@ -36,7 +37,7 @@ export function useLobby(me: Me, busy: boolean) {
 
   useEffect(() => {
     const supabase = createClient();
-    const ch = supabase.channel(`tadak-lobby-${me.classId}`, { config: { presence: { key: me.userId } } });
+    const ch = supabase.channel(`tadak-lobby-${me.lobbyKey}`, { config: { presence: { key: me.userId } } });
     chRef.current = ch;
     ch.on("presence", { event: "sync" }, () => setOnline(onlineList(ch, me.userId)))
       .on("broadcast", { event: "invite" }, ({ payload }) => {
@@ -46,19 +47,19 @@ export function useLobby(me: Me, busy: boolean) {
       .subscribe(async (status) => {
         if (status === "SUBSCRIBED") {
           setConnected(true);
-          await ch.track({ userId: me.userId, nickname: me.nickname, tier: me.tier, busy: false } satisfies PresenceMeta);
+          await ch.track({ userId: me.userId, nickname: me.nickname, tier: me.tier, busy: false, classNo: me.classNo } satisfies PresenceMeta);
         }
       });
     return () => {
       void supabase.removeChannel(ch);
     };
-  }, [me.classId, me.userId, me.nickname, me.tier]);
+  }, [me.lobbyKey, me.classNo, me.userId, me.nickname, me.tier]);
 
   // 방에 들어가 있으면 "대결 중"으로 표시
   useEffect(() => {
     if (connected)
-      void chRef.current?.track({ userId: me.userId, nickname: me.nickname, tier: me.tier, busy } satisfies PresenceMeta);
-  }, [busy, connected, me.userId, me.nickname, me.tier]);
+      void chRef.current?.track({ userId: me.userId, nickname: me.nickname, tier: me.tier, busy, classNo: me.classNo } satisfies PresenceMeta);
+  }, [busy, connected, me.userId, me.nickname, me.tier, me.classNo]);
 
   const sendInvite = (matchId: string, to: string[], track: string) =>
     chRef.current?.send({ type: "broadcast", event: "invite", payload: { matchId, to, from: me.nickname, fromId: me.userId, track } });
@@ -102,12 +103,12 @@ export function useRoom(matchId: string | null, me: Me, onStart: (startAt: numbe
         setPeers((prev) => (prev[p.userId] ? { ...prev, [p.userId]: { ...prev[p.userId], bubble: p.emoji, bubbleAt: Date.now() } } : prev));
       })
       .subscribe(async (status) => {
-        if (status === "SUBSCRIBED") await ch.track({ userId: me.userId, nickname: me.nickname, tier: me.tier } satisfies PresenceMeta);
+        if (status === "SUBSCRIBED") await ch.track({ userId: me.userId, nickname: me.nickname, tier: me.tier, classNo: me.classNo } satisfies PresenceMeta);
       });
     return () => {
       void supabase.removeChannel(ch);
     };
-  }, [matchId, me.userId, me.nickname, me.tier]);
+  }, [matchId, me.userId, me.nickname, me.tier, me.classNo]);
 
   const lastSent = useRef(0);
   const sendProgress = (progress: number, force = false) => {

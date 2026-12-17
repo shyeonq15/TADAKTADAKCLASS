@@ -21,7 +21,7 @@ import { RaceLanes, type Lane } from "@/components/typing/RaceLanes";
 import { Minimi } from "@/components/pixel/Minimi";
 import { TypingSession } from "@/components/typing/TypingSession";
 import type { RaceInfo, RaceResult } from "@/lib/games/race";
-import { useLobby, useRoom, type Me } from "@/lib/games/realtime";
+import { useLobby, useRoom, type Me, type Online } from "@/lib/games/realtime";
 import { safeCall } from "@/lib/practice/call";
 import { useSetPracticeData } from "@/lib/practice/store";
 import { toSubmission } from "@/lib/practice/submission";
@@ -72,6 +72,8 @@ export function RaceGame({ me, rating }: { me: Me; rating: number }) {
   const [difficulty, setDifficulty] = useState<RaceDifficulty>("normal");
   const [mode, setMode] = useState<RaceMode>("classic");
   const [invited, setInvited] = useState<string[]>([]);
+  // 접속한 친구 목록 거르기: 0 = 학년 전체, 그 밖에는 그 반만
+  const [classFilter, setClassFilter] = useState(0);
   const [results, setResults] = useState<RaceInfo | null>(null);
   const [dropped, setDropped] = useState(false);
   const matchId = "matchId" in phase ? phase.matchId : null;
@@ -254,7 +256,7 @@ export function RaceGame({ me, rating }: { me: Me; rating: number }) {
         <div className="text-center">
           <p className="title-lime text-hero">친구 대결</p>
           <p className="font-pixel text-body text-navy-900">
-            우리 반 친구와 같은 글로 레이스! {RACE.maxRounds}판 {RACE.winsNeeded}선승 · 이모티콘으로 응원해요 (채팅은 없어요)
+            우리 학년 친구라면 다른 반이어도 같은 글로 레이스! {RACE.maxRounds}판 {RACE.winsNeeded}선승 · 이모티콘으로 응원해요 (채팅은 없어요)
           </p>
           <p className="mt-1 font-pixel text-body text-navy-900">
             내 대결 레이팅 <strong className="font-title text-heading">{rating}</strong>
@@ -264,7 +266,7 @@ export function RaceGame({ me, rating }: { me: Me; rating: number }) {
         <div className="grid gap-4 md:grid-cols-3">
           <RetroWindow title="자동 매치">
             <div className="flex flex-col gap-3 font-pixel text-body">
-              <p>레이팅이 비슷한 우리 반 친구와 1:1로 붙여 줘요. 오래 기다리면 범위를 넓혀요.</p>
+              <p>레이팅이 비슷한 우리 학년 친구(다른 반 포함)와 1:1로 붙여 줘요. 오래 기다리면 범위를 넓혀요.</p>
               <PixelButton variant="reward" onClick={() => setPhase({ name: "queue", track, waitedSec: 0, range: RACE.queue.base })}>
                 🔍 {TRACK_LABELS[track]} 대결 찾기
               </PixelButton>
@@ -298,15 +300,19 @@ export function RaceGame({ me, rating }: { me: Me; rating: number }) {
               </p>
             </div>
           </RetroWindow>
-          <RetroWindow title={`접속한 우리 반 친구 (${lobby.online.length})`}>
+          <RetroWindow title={`접속한 우리 학년 친구 (${lobby.online.length})`}>
+            {lobby.connected && lobby.online.length > 0 && (
+              <ClassFilter online={lobby.online} myClass={me.classNo} value={classFilter} onChange={setClassFilter} />
+            )}
             {!lobby.connected ? (
               <p className="font-pixel text-body">연결하는 중...</p>
             ) : lobby.online.length ? (
               <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto">
-                {lobby.online.map((o) => (
+                {lobby.online.filter((o) => !classFilter || o.classNo === classFilter).map((o) => (
                   <li key={o.userId} className="flex items-center gap-2 font-pixel text-body">
                     <TierBadge tier={o.tier} />
                     <span className="flex-1">{o.nickname}</span>
+                    <span className="text-small text-text-muted">{o.classNo}반</span>
                     {o.busy && <span className="text-small text-text-muted">대결 중</span>}
                   </li>
                 ))}
@@ -340,7 +346,7 @@ export function RaceGame({ me, rating }: { me: Me; rating: number }) {
           <p>
             {phase.waitedSec}초 · {phase.range === null ? "누구와도 붙어요" : `레이팅 ${rating} ± ${phase.range}`}
           </p>
-          <p className="text-small text-text-muted">같은 반 친구가 같은 트랙으로 대결 찾기를 누르면 바로 시작해요.</p>
+          <p className="text-small text-text-muted">우리 학년 친구가 같은 트랙으로 대결 찾기를 누르면 바로 시작해요.</p>
           <PixelButton variant="ghost" size="sm" onClick={cancelQueue}>
             그만 찾기
           </PixelButton>
@@ -380,12 +386,14 @@ export function RaceGame({ me, rating }: { me: Me; rating: number }) {
         </RetroWindow>
         {phase.host && (
           <RetroWindow title="대결 신청 보내기">
+            {canInvite.length > 0 && <ClassFilter online={canInvite} myClass={me.classNo} value={classFilter} onChange={setClassFilter} />}
             {canInvite.length ? (
-              <ul className="flex flex-col gap-1">
-                {canInvite.map((o) => (
+              <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto">
+                {canInvite.filter((o) => !classFilter || o.classNo === classFilter).map((o) => (
                   <li key={o.userId} className="flex items-center gap-2 font-pixel text-body">
                     <TierBadge tier={o.tier} />
                     <span className="flex-1">{o.nickname}</span>
+                    <span className="text-small text-text-muted">{o.classNo}반</span>
                     <button
                       type="button"
                       disabled={invited.includes(o.userId) || inRoom.length >= RACE.maxPlayers}
@@ -592,6 +600,23 @@ export function RaceGame({ me, rating }: { me: Me; rating: number }) {
           게임 목록
         </PixelLink>
       </div>
+    </div>
+  );
+}
+
+/** 접속한 친구 반별로 거르기: [전체] [우리 반] [1반] [2반] … (친구가 있는 반만) */
+function ClassFilter({ online, myClass, value, onChange }: { online: Online[]; myClass: number; value: number; onChange: (n: number) => void }) {
+  const classes = [...new Set(online.map((o) => o.classNo))].filter(Boolean).sort((a, b) => a - b);
+  if (classes.length < 2 && (classes[0] ?? myClass) === myClass) return null;
+  const btn = (n: number, label: string) => (
+    <button key={n} type="button" onClick={() => onChange(n)} className={`h-8 px-2 text-small ${value === n ? "win-bevel-pressed bg-paper font-bold" : "win-bevel"}`}>
+      {label}
+    </button>
+  );
+  return (
+    <div className="mb-2 flex flex-wrap gap-1 font-pixel">
+      {btn(0, "전체")}
+      {classes.map((n) => btn(n, n === myClass ? `${n}반 (우리 반)` : `${n}반`))}
     </div>
   );
 }

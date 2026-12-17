@@ -15,6 +15,7 @@ import type { PracticeData } from "@/lib/practice/types";
 import { median } from "@/lib/scoring/growth";
 import { loadLooks } from "@/lib/shop/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { gradeClassIds, sameGrade } from "@/lib/grade/scope";
 import { buildRound, pickCode } from "@/lib/typing/passage";
 import { scoreRun, type BossSubmission } from "./boss";
 
@@ -133,7 +134,8 @@ export async function createMatch(who: Who, track: Track, difficulty: RaceDiffic
 
 export async function joinMatch(who: Who, matchId: string) {
   const m = await matchRow(matchId);
-  if (!m || m.class_id !== who.classId) return { error: "대결방을 찾을 수 없어요." };
+  // 같은 학년이면 다른 반 친구 방에도 들어갈 수 있어요 (교사 결정 2026-12-17)
+  if (!m || !(await sameGrade(m.class_id, who.classId))) return { error: "대결방을 찾을 수 없어요." };
   if (m.status !== "waiting") return { error: "이미 시작했거나 끝난 대결이에요." };
   const { count } = await admin().from("match_players").select("*", { count: "exact", head: true }).eq("match_id", matchId);
   if ((count ?? 0) >= RACE.maxPlayers) return { error: `대결은 최대 ${RACE.maxPlayers}명까지예요.` };
@@ -287,7 +289,7 @@ async function closeIfTimedOut(m: MatchRow) {
 /** 방 정보 (우리 반 학생만). 시작했고 내가 참가자면 지문과 표도 줌 */
 export async function getMatch(who: Who, matchId: string): Promise<RaceInfo | { error: string }> {
   let m = await matchRow(matchId);
-  if (!m || m.class_id !== who.classId) return { error: "대결방을 찾을 수 없어요." };
+  if (!m || !(await sameGrade(m.class_id, who.classId))) return { error: "대결방을 찾을 수 없어요." };
   if (await closeIfTimedOut(m)) m = (await matchRow(matchId))!;
   const seriesId = m.series_id ?? m.id;
 
@@ -430,7 +432,7 @@ export async function submitRace(
 
 export type QueueStatus = { matchId: string } | { waiting: true; waitedSec: number; range: number | null; rating: number };
 
-/** 대결 찾기: 화면이 2초마다 불러요. 같은 반·같은 트랙에서 레이팅이 가까운 친구와 1:1 */
+/** 대결 찾기: 화면이 2초마다 불러요. 같은 학년(다른 반 포함)·같은 트랙에서 레이팅이 가까운 친구와 1:1 */
 export async function queueMatch(who: Who, track: Track): Promise<QueueStatus | { error: string }> {
   if (!who.classId) return { error: "반에 들어가 있어야 대결할 수 있어요." };
   if (!TRACKS.includes(track)) return { error: "트랙을 다시 골라 주세요." };
@@ -464,7 +466,7 @@ export async function queueMatch(who: Who, track: Track): Promise<QueueStatus | 
   const { data: others } = await db
     .from("match_queue")
     .select("student_id, rating")
-    .eq("class_id", who.classId)
+    .in("class_id", await gradeClassIds(who.classId))
     .eq("track", track)
     .is("match_id", null)
     .neq("student_id", who.userId)
