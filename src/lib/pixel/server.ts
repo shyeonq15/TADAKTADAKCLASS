@@ -33,9 +33,9 @@ export async function loadClassGallery(classId: string, myId: string): Promise<P
   const admin = createAdminClient();
   const read = (cols: string) =>
     admin.from("pixel_arts").select(cols).eq("class_id", classId).order("created_at", { ascending: false }).limit(PIXEL_LIMITS.gallery);
-  let { data, error } = await read("id, title, bits, rows, student_id, created_at, in_museum, profiles!inner(nickname)");
+  let { data, error } = await read("id, title, bits, rows, student_id, created_at, in_museum, profiles!pixel_arts_student_id_fkey!inner(nickname)");
   // 미술관 SQL(20261217000002) 전이면 in_museum 없이 다시 읽어요
-  if (error) ({ data, error } = await read("id, title, bits, rows, student_id, created_at, profiles!inner(nickname)"));
+  if (error) ({ data, error } = await read("id, title, bits, rows, student_id, created_at, profiles!pixel_arts_student_id_fkey!inner(nickname)"));
   if (error) return [];
   type Row = { id: string; title: string; bits: number; rows: string[]; student_id: string; created_at: string; in_museum?: boolean; profiles: { nickname: string | null } };
   return ((data ?? []) as unknown as Row[]).map((r) => ({

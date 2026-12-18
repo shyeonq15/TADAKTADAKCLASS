@@ -32,7 +32,7 @@ export async function loadMuseum(scope: GradeScope, myId: string): Promise<{ art
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("pixel_arts")
-    .select("id, title, bits, rows, student_id, class_id, museum_at, profiles!inner(nickname)")
+    .select("id, title, bits, rows, student_id, class_id, museum_at, profiles!pixel_arts_student_id_fkey!inner(nickname)")
     .in("class_id", ids)
     .eq("in_museum", true)
     .order("museum_at", { ascending: false })
