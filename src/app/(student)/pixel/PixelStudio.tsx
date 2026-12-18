@@ -358,7 +358,7 @@ function Encode({ ideaOpen }: { ideaOpen: boolean }) {
   };
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[auto_1fr]">
+    <div className="grid gap-4 lg:grid-cols-[auto_minmax(0,1fr)]">
       <RetroWindow title="그림판 (눌러서·끌어서 칠하기)">
         <div className="flex flex-col items-center gap-2">
           <PixelGrid rows={rows} bits={bits} cell={22} onPaint={(x, y) => setRows((r) => paintCell(r, x, y, color, bits))} />

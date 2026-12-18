@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { cheerClass } from "@/app/(student)/actions";
 import { safeCall } from "@/lib/practice/call";
@@ -14,6 +15,7 @@ const CHEER_BUTTONS = [
 
 /** 정해진 응원만 (자유 글 없음). 한 반에 하루 한 번, 다시 누르면 바뀌어요 */
 export function CheerButtons({ classId, mine }: { classId: string; mine: string | null }) {
+  const router = useRouter();
   const [picked, setPicked] = useState(mine);
   const [msg, setMsg] = useState("");
   return (
@@ -27,6 +29,7 @@ export function CheerButtons({ classId, mine }: { classId: string; mine: string 
               const res = await safeCall(() => cheerClass(classId, id));
               if ("error" in res) return setMsg(res.error ?? "");
               setPicked(id);
+              router.refresh(); // 위쪽 받은 응원 수도 바로 바뀌게
               setMsg("응원을 남겼다! 오늘 다시 누르면 응원이 바뀌어요.");
             }}
             className={`h-10 px-3 ${picked === id ? "win-bevel-pressed bg-yellow-400 font-bold" : "win-bevel"}`}

@@ -16,6 +16,7 @@ import { median } from "@/lib/scoring/growth";
 import { loadLooks } from "@/lib/shop/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { gradeClassIds, sameGrade } from "@/lib/grade/scope";
+import { schoolYearOf } from "@/lib/auth/config";
 import { buildRound, pickCode } from "@/lib/typing/passage";
 import { scoreRun, type BossSubmission } from "./boss";
 
@@ -286,6 +287,13 @@ async function closeIfTimedOut(m: MatchRow) {
 
 /* ───────── 방 정보 ───────── */
 
+/** 학생들의 이번 학년도 반 번호 (같은 학년 대결이라 학년도는 하나) */
+async function classNumbers(ids: string[]) {
+  const { data } = await admin().from("enrollments").select("student_id, created_at, classes!inner(class_no, school_years!inner(year))").in("student_id", ids).eq("classes.school_years.year", schoolYearOf()).order("created_at");
+  type Row = { student_id: string; classes: { class_no: number } };
+  return new Map(((data ?? []) as unknown as Row[]).map((r) => [r.student_id, r.classes.class_no]));
+}
+
 /** 방 정보 (우리 반 학생만). 시작했고 내가 참가자면 지문과 표도 줌 */
 export async function getMatch(who: Who, matchId: string): Promise<RaceInfo | { error: string }> {
   let m = await matchRow(matchId);
@@ -305,10 +313,18 @@ export async function getMatch(who: Who, matchId: string): Promise<RaceInfo | { 
   ]);
   const { wins } = standings(series.rows);
   const ids = (rows ?? []).map((r) => r.student_id);
-  const [looks, ratings] = await Promise.all([loadLooks(ids), ratingsOf(ids)]);
+  const [looks, ratings, { data: enr }] = await Promise.all([
+    loadLooks(ids),
+    ratingsOf(ids),
+    ids.length ? db.from("enrollments").select("student_id, classes!inner(class_no)").in("student_id", ids).eq("class_id", m.class_id) : Promise.resolve({ data: [] }),
+  ]);
+  // 다른 반 친구가 섞인 대결이면 닉네임 옆에 반을 붙여요 (같은 닉네임 구분)
+  const sameClass = new Set((enr ?? []).map((e) => e.student_id));
+  const mixed = ids.some((id) => !sameClass.has(id));
+  const classNoOf = mixed ? await classNumbers(ids) : new Map<string, number>();
   const players: RacePlayer[] = (rows ?? []).map((r) => ({
     studentId: r.student_id,
-    nickname: (r.profiles as unknown as { nickname: string | null }).nickname ?? "친구",
+    nickname: `${(r.profiles as unknown as { nickname: string | null }).nickname ?? "친구"}${classNoOf.get(r.student_id) ? ` (${classNoOf.get(r.student_id)}반)` : ""}`,
     rank: r.rank,
     finishedMs: r.finished_ms,
     cpm: r.cpm,

@@ -32,20 +32,26 @@ export async function recordSubmit(
     .eq("problem_id", input.problemId)
     .maybeSingle();
   if (missing(error)) return { error: "파이썬 문제방 기록을 준비 중이에요. 채점은 되지만 기록은 아직 저장되지 않아요." };
-  const firstSolve = input.passed && !prev?.solved_at;
   const now = new Date().toISOString();
+  // 낸 횟수·코드 저장 (맞힌 때는 여기서 건드리지 않아요)
   await admin.from("py_solves").upsert({
     student_id: who.userId,
     problem_id: input.problemId,
     tries: (prev?.tries ?? 0) + 1,
-    solved_at: prev?.solved_at ?? (input.passed ? now : null),
+    solved_at: prev?.solved_at ?? null,
     code,
     updated_at: now,
   });
-  if (!firstSolve) return { firstSolve: false, coins: 0 };
-  // 동시에 두 번 내도 한 번만: 방금 내가 solved_at 을 채운 줄인지 다시 확인
-  const { data: mine } = await admin.from("py_solves").select("solved_at").eq("student_id", who.userId).eq("problem_id", input.problemId).maybeSingle();
-  if (mine?.solved_at !== now) return { firstSolve: false, coins: 0 };
+  if (!input.passed || prev?.solved_at) return { firstSolve: false, coins: 0 };
+  // 동시에 두 번 내도 한 번만: 아직 비어 있는 solved_at 을 내가 채운 경우에만 보상
+  const { data: filled } = await admin
+    .from("py_solves")
+    .update({ solved_at: now })
+    .eq("student_id", who.userId)
+    .eq("problem_id", input.problemId)
+    .is("solved_at", null)
+    .select("problem_id");
+  if (!filled?.length) return { firstSolve: false, coins: 0 };
   await addCoins(who.userId, PY_JUDGE.firstSolveCoins, `파이썬 문제방 ${input.problemId}`);
   await logActivity(who, "pyproblem", input.problemId);
   return { firstSolve: true, coins: PY_JUDGE.firstSolveCoins };
